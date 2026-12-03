@@ -1,0 +1,417 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#102a2a">
+
+    <title>আমার হিসাবখাতা</title>
+
+    <meta name="description"
+          content="Premium বাংলা জমা ও উত্তোলনের হিসাবখাতা">
+
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <!-- HEADER -->
+
+    <header class="main-header">
+
+        <div class="brand">
+
+            <div class="brand-icon">৳</div>
+
+            <div>
+                <h1>আমার হিসাবখাতা</h1>
+                <p>Premium Personal Accounting</p>
+            </div>
+
+        </div>
+
+        <div class="header-date" id="todayDate">
+            আজকের তারিখ
+        </div>
+
+    </header>
+
+
+    <!-- MAIN DASHBOARD -->
+
+    <main>
+
+        <section class="dashboard">
+
+            <div class="balance-card">
+
+                <div class="balance-top">
+                    <span>সর্বমোট বর্তমান ব্যালেন্স</span>
+                    <span>৳</span>
+                </div>
+
+                <h2 id="totalBalance">৳ ০.০০</h2>
+
+                <p>সকল ব্যক্তির সম্মিলিত ব্যালেন্স</p>
+
+            </div>
+
+
+            <div class="stats-grid">
+
+                <div class="stat-card deposit-card">
+
+                    <span>↗ মোট জমা</span>
+
+                    <h3 id="totalDeposit">৳ ০</h3>
+
+                </div>
+
+
+                <div class="stat-card withdraw-card">
+
+                    <span>↘ মোট উত্তোলন</span>
+
+                    <h3 id="totalWithdraw">৳ ০</h3>
+
+                </div>
+
+
+                <div class="stat-card">
+
+                    <span>👥 মোট ব্যক্তি</span>
+
+                    <h3 id="totalPeople">০</h3>
+
+                </div>
+
+
+                <div class="stat-card">
+
+                    <span>📒 মোট লেনদেন</span>
+
+                    <h3 id="totalTransactions">০</h3>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- NAVIGATION -->
+
+        <nav class="main-nav">
+
+            <button class="nav-btn active"
+                    data-page="dashboard">
+                🏠 ড্যাশবোর্ড
+            </button>
+
+            <button class="nav-btn"
+                    data-page="people">
+                👥 ব্যক্তির হিসাব
+            </button>
+
+            <button class="nav-btn"
+                    data-page="transactions">
+                📋 লেনদেন
+            </button>
+
+            <button class="nav-btn"
+                    data-page="backup">
+                🛡️ ব্যাকআপ
+            </button>
+
+        </nav>
+
+
+        <!-- DASHBOARD PAGE -->
+
+        <section id="dashboardPage" class="page">
+
+            <div class="section-heading">
+
+                <h2>ড্যাশবোর্ড</h2>
+
+                <p>আপনার সম্পূর্ণ হিসাব এক জায়গায়</p>
+
+            </div>
+
+
+            <div class="quick-actions">
+
+                <button id="addPersonBtn"
+                        class="action-btn">
+                    ＋ নতুন ব্যক্তি যোগ
+                </button>
+
+                <button id="addTransactionBtn"
+                        class="action-btn">
+                    ＋ নতুন লেনদেন
+                </button>
+
+            </div>
+
+
+            <div class="panel">
+
+                <div class="panel-heading">
+
+                    <h3>সাম্প্রতিক লেনদেন</h3>
+
+                    <span>সর্বশেষ হিসাব</span>
+
+                </div>
+
+                <div id="recentTransactions">
+
+                    <p class="empty-message">
+                        এখনো কোনো লেনদেন যোগ করা হয়নি।
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <div class="panel">
+
+                <h3>সাম্প্রতিক ব্যক্তি</h3>
+
+                <div id="recentPeople">
+
+                    <p class="empty-message">
+                        এখনো কোনো ব্যক্তি যোগ করা হয়নি।
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- PEOPLE PAGE -->
+
+        <section id="peoplePage"
+                 class="page hidden">
+
+            <div class="section-heading">
+
+                <h2>ব্যক্তির হিসাব</h2>
+
+                <p>প্রত্যেক ব্যক্তির আলাদা হিসাব</p>
+
+            </div>
+
+
+            <div class="toolbar">
+
+                <input
+                    type="search"
+                    id="peopleSearch"
+                    placeholder="নাম দিয়ে খুঁজুন..."
+                >
+
+                <button id="peopleAddBtn">
+                    ＋ নতুন ব্যক্তি
+                </button>
+
+            </div>
+
+
+            <div id="peopleList">
+
+                <p class="empty-message">
+                    কোনো ব্যক্তি পাওয়া যায়নি।
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- PERSON DETAILS PAGE -->
+
+        <section id="personDetailsPage"
+                 class="page hidden">
+
+            <button id="backToPeople"
+                    class="back-btn">
+                ← ব্যক্তিদের তালিকায় ফিরে যান
+            </button>
+
+            <div id="personDetails">
+
+                <p class="empty-message">
+                    ব্যক্তির হিসাব নির্বাচন করুন।
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- TRANSACTIONS PAGE -->
+
+        <section id="transactionsPage"
+                 class="page hidden">
+
+            <div class="section-heading">
+
+                <h2>সকল লেনদেন</h2>
+
+                <p>জমা ও উত্তোলনের সম্পূর্ণ ইতিহাস</p>
+
+            </div>
+
+
+            <div class="filter-area">
+
+                <input
+                    type="search"
+                    id="transactionSearch"
+                    placeholder="নাম বা তারিখ দিয়ে খুঁজুন..."
+                >
+
+                <select id="transactionFilter">
+
+                    <option value="all">
+                        সকল লেনদেন
+                    </option>
+
+                    <option value="in">
+                        শুধু জমা
+                    </option>
+
+                    <option value="out">
+                        শুধু উত্তোলন
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div id="transactionList">
+
+                <p class="empty-message">
+                    এখনো কোনো লেনদেন নেই।
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- BACKUP PAGE -->
+
+        <section id="backupPage"
+                 class="page hidden">
+
+            <div class="section-heading">
+
+                <h2>ডেটা ও ব্যাকআপ</h2>
+
+                <p>আপনার হিসাব নিরাপদে সংরক্ষণ করুন</p>
+
+            </div>
+
+
+            <div class="panel">
+
+                <h3>JSON ব্যাকআপ</h3>
+
+                <p>
+                    সকল ব্যক্তির হিসাব এবং লেনদেন
+                    একটি ফাইলে সংরক্ষণ করুন।
+                </p>
+
+                <button id="exportBackupBtn">
+                    ⬇ ব্যাকআপ ডাউনলোড
+                </button>
+
+                <button id="importBackupBtn">
+                    ⬆ ব্যাকআপ ইমপোর্ট
+                </button>
+
+                <input
+                    type="file"
+                    id="backupFile"
+                    accept=".json,application/json"
+                    hidden
+                >
+
+            </div>
+
+
+            <div class="panel">
+
+                <h3>CSV রিপোর্ট</h3>
+
+                <p>
+                    Excel অথবা Google Sheets-এ
+                    হিসাব খোলার জন্য CSV রিপোর্ট।
+                </p>
+
+                <button id="exportCSVBtn">
+                    CSV রিপোর্ট ডাউনলোড
+                </button>
+
+            </div>
+
+
+            <div class="panel danger-panel">
+
+                <h3>ডেটা ম্যানেজমেন্ট</h3>
+
+                <p>
+                    ডেটা মুছে ফেলার আগে অবশ্যই
+                    ব্যাকআপ রাখবেন।
+                </p>
+
+                <button id="clearDataBtn">
+                    সব ডেটা মুছে ফেলুন
+                </button>
+
+            </div>
+
+        </section>
+
+
+    </main>
+
+
+    <!-- FOOTER -->
+
+    <footer class="main-footer">
+
+        <h3>আমার হিসাবখাতা</h3>
+
+        <p>
+            আপনার হিসাব, আপনার নিয়ন্ত্রণে।
+        </p>
+
+        <small>
+            বাংলা Offline Accounting App
+        </small>
+
+    </footer>
+
+
+</div>
+
+
+<!-- JAVASCRIPT FILES -->
+
+<script src="db.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
