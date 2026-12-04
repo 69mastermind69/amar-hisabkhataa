@@ -3,7 +3,7 @@
 
 /* ==========================================
    AMAR HISABKHATA - PREMIUM APP
-   Existing IndexedDB compatible
+   IndexedDB compatible version
 ========================================== */
 
 let people = [];
@@ -20,11 +20,26 @@ const money = value => new Intl.NumberFormat("en-BD", {
 
 function localDate() {
   const d = new Date();
+
   return [
     d.getFullYear(),
     String(d.getMonth() + 1).padStart(2, "0"),
     String(d.getDate()).padStart(2, "0")
   ].join("-");
+}
+
+function isValidDate(value) {
+  if (typeof value !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+
+  return date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day;
 }
 
 function message(text) {
@@ -33,15 +48,19 @@ function message(text) {
 
 function element(tag, className = "", text = "") {
   const el = document.createElement(tag);
+
   if (className) el.className = className;
   if (text !== undefined) el.textContent = text;
+
   return el;
 }
 
 function button(text, className, callback) {
   const el = element("button", className, text);
+
   el.type = "button";
   el.addEventListener("click", callback);
+
   return el;
 }
 
@@ -160,6 +179,7 @@ function addPremiumStyles() {
 function showPage(name) {
   document.querySelectorAll(".page").forEach(page => {
     const active = page.id === `${name}Page`;
+
     page.classList.toggle("active", active);
     page.classList.toggle("hidden", !active);
   });
@@ -278,12 +298,13 @@ async function addPerson(event) {
     });
 
     input.value = "";
+
     await loadData();
 
     message("নতুন ব্যক্তি সফলভাবে যোগ হয়েছে।");
   } catch (error) {
     console.error(error);
-    message("ব্যক্তি যোগ করা যায়নি।");
+    message("ব্যক্তি যোগ করা বা তথ্য রিফ্রেশ করা যায়নি।");
   }
 }
 
@@ -323,6 +344,7 @@ async function editPerson(id) {
     });
 
     await loadData();
+
     message("ব্যক্তির নাম পরিবর্তন হয়েছে।");
   } catch (error) {
     console.error(error);
@@ -348,11 +370,7 @@ async function deletePerson(id) {
   if (!confirm("এই কাজ ফেরত নেওয়া যাবে না। নিশ্চিত?")) return;
 
   try {
-    for (const record of records) {
-      await deleteRecord("transactions", record.id);
-    }
-
-    await deleteRecord("people", id);
+    await deletePersonAndTransactions(id);
 
     if (Number(currentPersonId) === Number(id)) {
       currentPersonId = null;
@@ -396,7 +414,7 @@ async function addTransaction(event) {
     return;
   }
 
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!isValidDate(date)) {
     message("সঠিক তারিখ নির্বাচন করুন।");
     return;
   }
@@ -420,7 +438,7 @@ async function addTransaction(event) {
     message("লেনদেন সফলভাবে সংরক্ষণ হয়েছে।");
   } catch (error) {
     console.error(error);
-    message("লেনদেন সংরক্ষণ করা যায়নি।");
+    message("লেনদেন সংরক্ষণ করা বা তথ্য রিফ্রেশ করা যায়নি।");
   }
 }
 
@@ -429,25 +447,24 @@ async function addTransaction(event) {
 ========================================== */
 
 async function loadData() {
-  try {
-    const result = await Promise.all([
-      getAllRecords("people"),
-      getAllRecords("transactions")
-    ]);
+  const result = await Promise.all([
+    getAllRecords("people"),
+    getAllRecords("transactions")
+  ]);
 
-    people = result[0] || [];
-    transactions = result[1] || [];
-
-    renderDashboard();
-    renderPeople();
-    renderTransactions();
-    renderPersonDetails();
-    refreshPersonOptions();
-
-  } catch (error) {
-    console.error("Database load error:", error);
-    message("ডেটা লোড করা যায়নি।");
+  if (!Array.isArray(result[0]) || !Array.isArray(result[1])) {
+    throw new Error("Database returned invalid data");
   }
+
+  // Only replace current memory after both reads succeed.
+  people = result[0];
+  transactions = result[1];
+
+  renderDashboard();
+  renderPeople();
+  renderTransactions();
+  renderPersonDetails();
+  refreshPersonOptions();
 }
 
 /* ==========================================
@@ -463,8 +480,7 @@ function createPersonCard(person, compact = false) {
     compact ? "person-card dashboard-person-card" : "person-card"
   );
 
-  const heading = element("h3", "", person.name);
-  card.appendChild(heading);
+  card.appendChild(element("h3", "", person.name));
 
   const metrics = element("div", "person-metrics");
 
@@ -484,6 +500,7 @@ function createPersonCard(person, compact = false) {
   card.appendChild(metrics);
 
   const balanceBox = element("div", "person-balance");
+
   balanceBox.append(
     element("small", "", "বর্তমান ব্যালেন্স"),
     element(
@@ -503,6 +520,7 @@ function createPersonCard(person, compact = false) {
     : 0;
 
   fill.style.width = `${percentage}%`;
+
   progress.appendChild(fill);
   card.appendChild(progress);
 
@@ -550,7 +568,7 @@ function createPersonCard(person, compact = false) {
 }
 
 /* ==========================================
-   PREMIUM DASHBOARD
+   DASHBOARD
 ========================================== */
 
 function renderDashboard() {
@@ -576,7 +594,6 @@ function renderDashboard() {
     $("totalTransactions").textContent = transactions.length;
   }
 
-  // Recent transactions
   const recent = $("recentTransactions");
 
   if (recent) {
@@ -595,7 +612,6 @@ function renderDashboard() {
     }
   }
 
-  // Person-wise dashboard cards
   const recentPeople = $("recentPeople");
 
   if (recentPeople) {
@@ -628,7 +644,7 @@ function renderPeople() {
     .toLowerCase();
 
   const filtered = people.filter(person =>
-    person.name.toLowerCase().includes(search)
+    String(person.name || "").toLowerCase().includes(search)
   );
 
   if (!filtered.length) {
@@ -769,10 +785,12 @@ function renderPersonDetails() {
     ["বর্তমান ব্যালেন্স", totals.balance, ""]
   ].forEach(([label, value, cls]) => {
     const box = element("div", "person-metric");
+
     box.append(
       element("small", "", label),
       element("strong", cls, money(value))
     );
+
     summary.appendChild(box);
   });
 
@@ -840,7 +858,7 @@ async function editTransaction(id) {
   const date = prompt("তারিখ লিখুন (YYYY-MM-DD):", t.date);
   if (date === null) return;
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!isValidDate(date)) {
     message("সঠিক তারিখ লিখুন।");
     return;
   }
@@ -857,6 +875,7 @@ async function editTransaction(id) {
     });
 
     await loadData();
+
     message("লেনদেন আপডেট হয়েছে।");
   } catch (error) {
     console.error(error);
@@ -874,6 +893,7 @@ async function deleteTransaction(id) {
   try {
     await deleteRecord("transactions", id);
     await loadData();
+
     message("লেনদেন মুছে ফেলা হয়েছে।");
   } catch (error) {
     console.error(error);
@@ -921,6 +941,57 @@ function exportBackup() {
 }
 
 /* ==========================================
+   BACKUP VALIDATION
+========================================== */
+
+function validateBackup(backup) {
+  if (
+    !backup ||
+    !Array.isArray(backup.people) ||
+    !Array.isArray(backup.transactions)
+  ) {
+    throw new Error("Invalid backup format");
+  }
+
+  const personIds = new Set();
+
+  for (const person of backup.people) {
+    if (
+      !person ||
+      !Number.isFinite(Number(person.id)) ||
+      typeof person.name !== "string" ||
+      !person.name.trim()
+    ) {
+      throw new Error("Invalid person record");
+    }
+
+    const id = String(person.id);
+
+    if (personIds.has(id)) {
+      throw new Error("Duplicate person ID");
+    }
+
+    personIds.add(id);
+  }
+
+  for (const t of backup.transactions) {
+    if (
+      !t ||
+      !Number.isFinite(Number(t.personId)) ||
+      !personIds.has(String(t.personId)) ||
+      !["deposit", "withdraw"].includes(t.type) ||
+      !Number.isFinite(Number(t.amount)) ||
+      Number(t.amount) <= 0 ||
+      !isValidDate(t.date)
+    ) {
+      throw new Error("Invalid transaction record");
+    }
+  }
+
+  return true;
+}
+
+/* ==========================================
    BACKUP IMPORT
 ========================================== */
 
@@ -930,54 +1001,18 @@ async function importBackup(file) {
   try {
     const backup = JSON.parse(await file.text());
 
-    if (
-      !Array.isArray(backup.people) ||
-      !Array.isArray(backup.transactions)
-    ) {
-      throw new Error("Invalid backup format");
-    }
-
-    const validPeople = backup.people.filter(
-      p => p && typeof p.name === "string" && p.name.trim()
-    );
+    validateBackup(backup);
 
     if (!confirm(
-      "বর্তমান হিসাব মুছে ব্যাকআপ ইমপোর্ট করবেন?\n" +
-      "আগে বর্তমান হিসাবের Backup রেখে নিন।"
+      "বর্তমান হিসাবের জায়গায় ব্যাকআপ ইমপোর্ট করবেন?\n" +
+      "বর্তমান হিসাব আগে JSON Backup করে রাখুন।"
     )) return;
 
-    await clearAllRecords();
-
-    const idMap = new Map();
-
-    for (const person of validPeople) {
-      const newId = await addRecord("people", {
-        name: person.name.trim(),
-        createdAt: person.createdAt || new Date().toISOString()
-      });
-
-      idMap.set(String(person.id), newId);
-    }
-
-    for (const t of backup.transactions) {
-      const personId = idMap.get(String(t.personId));
-      const amount = Number(t.amount);
-
-      if (!personId || !Number.isFinite(amount) || amount <= 0) {
-        continue;
-      }
-
-      if (!["deposit", "withdraw"].includes(t.type)) continue;
-
-      await addRecord("transactions", {
-        personId,
-        type: t.type,
-        amount,
-        date: t.date || localDate(),
-        note: t.note || "",
-        createdAt: t.createdAt || new Date().toISOString()
-      });
-    }
+    // Atomic replacement: old data remains if transaction fails.
+    await replaceAllRecords(
+      backup.people,
+      backup.transactions
+    );
 
     currentPersonId = null;
 
@@ -987,8 +1022,12 @@ async function importBackup(file) {
     message("ব্যাকআপ ইমপোর্ট সম্পন্ন হয়েছে।");
 
   } catch (error) {
-    console.error(error);
-    message("ব্যাকআপ ফাইলটি সঠিক নয় অথবা ইমপোর্ট করা যায়নি।");
+    console.error("Backup import error:", error);
+
+    message(
+      "ব্যাকআপ ফাইলটি সঠিক নয় অথবা ইমপোর্ট করা যায়নি। " +
+      "পুরোনো ডেটা পরিবর্তন করা হয়নি, যদি ইমপোর্ট ব্যর্থ হয়ে থাকে।"
+    );
   }
 }
 
@@ -1125,7 +1164,12 @@ async function startApp() {
 
   } catch (error) {
     console.error("App startup error:", error);
-    message("অ্যাপ চালু করতে সমস্যা হয়েছে। পেজ Refresh করুন।");
+
+    message(
+      "ডেটাবেস থেকে হিসাব লোড করা যায়নি। " +
+      "তোমার ডেটা মুছে ফেলা হয়নি। " +
+      "পেজ Refresh করার আগে সমস্যাটি পরীক্ষা করো।"
+    );
   }
 }
 
