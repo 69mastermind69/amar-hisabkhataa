@@ -1,437 +1,677 @@
 
+"use strict";
+
 let people = [];
 let transactions = [];
+let currentPersonId = null;
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
-const money = amount =>
-  new Intl.NumberFormat("bn-BD", {
+function money(value) {
+  return new Intl.NumberFormat("en-BD", {
     style: "currency",
     currency: "BDT",
     maximumFractionDigits: 2
-  }).format(Number(amount) || 0);
+  }).format(Number(value) || 0);
+}
 
-const today = () => {
+function localDate() {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
-function balanceOf(list) {
-  return list.reduce(
-    (sum, t) => sum + (t.type === "deposit" ? Number(t.amount) : -Number(t.amount)),
-    0
-  );
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
-async function refreshData() {
-  people = await getAllRecords("people");
-  transactions = await getAllRecords("transactions");
-  render();
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
 }
 
-function render() {
-  const deposits = transactions
-    .filter(t => t.type === "deposit")
-    .reduce((sum, t) => sum + Number(t.amount), 0);
+function showMessage(message) {
+  alert(message);
+}
 
-  const withdrawals = transactions
-    .filter(t => t.type === "withdraw")
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-
-  const values = {
-    totalBalance: money(deposits - withdrawals),
-    totalDeposit: money(deposits),
-    totalWithdraw: money(withdrawals),
-    totalPeople: people.length,
-    totalTransactions: transactions.length
-  };
-
-  Object.entries(values).forEach(([id, value]) => {
-    if ($(id)) $(id).textContent = value;
+function showPage(pageName) {
+  document.querySelectorAll("[data-page]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.page === pageName);
   });
 
-  renderPeople();
-  renderTransactions();
-  renderDashboardLists();
+  document.querySelectorAll(".page").forEach((page) => {
+    page.classList.toggle("active", page.id === `${pageName}Page`);
+  });
 }
 
-function makeCard(title, description) {
-  const card = document.createElement("div");
-  card.className = "card";
+function getPersonName(id) {
+  return people.find((p) => p.id === Number(id))?.name || "অজানা ব্যক্তি";
+}
 
-  const heading = document.createElement("h3");
-  heading.textContent = title;
+function getPersonTransactions(personId) {
+  return transactions.filter((t) => Number(t.personId) === Number(personId));
+}
 
-  const text = document.createElement("p");
-  text.textContent = description;
+function calculateBalance(records = transactions) {
+  return records.reduce((total, t) => {
+    const amount = Number(t.amount) || 0;
+    return total + (t.type === "deposit" ? amount : -amount);
+  }, 0);
+}
 
-  card.append(heading, text);
-  return card;
+function createElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function addQuickForms() {
+  const dashboard = $("dashboardPage");
+  if (!dashboard || $("quickForms")) return;
+
+  const wrapper = createElement("section", "quick-forms");
+  wrapper.id = "quickForms";
+
+  wrapper.innerHTML = `
+    <h2>নতুন হিসাব যোগ করুন</h2>
+    <form id="personForm">
+      <h3>নতুন ব্যক্তির নাম</h3>
+      <input id="personNameInput" type="text" placeholder="ব্যক্তির নাম" required maxlength="80">
+      <button type="submit">ব্যক্তি যোগ করুন</button>
+    </form>
+
+    <form id="transactionForm">
+      <h3>নতুন লেনদেন</h3>
+      <label>ব্যক্তি</label>
+      <select id="transactionPerson" required></select>
+
+      <label>লেনদেনের ধরন</label>
+      <select id="transactionType" required>
+        <option value="deposit">জমা</option>
+        <option value="withdraw">খরচ / উত্তোলন</option>
+      </select>
+
+      <label>টাকার পরিমাণ</label>
+      <input id="transactionAmount" type="number" min="0.01" step="0.01" placeholder="টাকার পরিমাণ" required>
+
+      <label>তারিখ</label>
+      <input id="transactionDate" type="date" required>
+
+      <label>বিবরণ</label>
+      <input id="transactionNote" type="text" maxlength="200" placeholder="ঐচ্ছিক বিবরণ">
+
+      <button type="submit">লেনদেন সংরক্ষণ</button>
+    </form>
+  `;
+
+  dashboard.appendChild(wrapper);
+
+  $("transactionDate").value = localDate();
+
+  $("personForm").addEventListener("submit", addPerson);
+  $("transactionForm").addEventListener("submit", addTransaction);
+}
+
+function refreshPersonOptions() {
+  const select = $("transactionPerson");
+  if (!select) return;
+
+  select.replaceChildren();
+
+  if (!people.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "আগে একজন ব্যক্তি যোগ করুন";
+    select.appendChild(option);
+    return;
+  }
+
+  people.forEach((person) => {
+    const option = document.createElement("option");
+    option.value = person.id;
+    option.textContent = person.name;
+    select.appendChild(option);
+  });
+}
+
+async function addPerson(event) {
+  event.preventDefault();
+
+  const input = $("personNameInput");
+  const name = input.value.trim();
+
+  if (!name) {
+    showMessage("ব্যক্তির নাম লিখুন।");
+    return;
+  }
+
+  if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+    showMessage("এই নামটি আগে থেকেই আছে।");
+    return;
+  }
+
+  try {
+    await addRecord("people", {
+      name,
+      createdAt: new Date().toISOString()
+    });
+
+    input.value = "";
+    await loadData();
+    showMessage("ব্যক্তি সফলভাবে যোগ হয়েছে।");
+  } catch (error) {
+    console.error(error);
+    showMessage("ব্যক্তি যোগ করা যায়নি। আবার চেষ্টা করুন।");
+  }
+}
+
+async function addTransaction(event) {
+  event.preventDefault();
+
+  const personId = Number($("transactionPerson").value);
+  const type = $("transactionType").value;
+  const amount = Number($("transactionAmount").value);
+  const date = $("transactionDate").value;
+  const note = $("transactionNote").value.trim();
+
+  if (!people.some((p) => p.id === personId)) {
+    showMessage("একজন ব্যক্তি নির্বাচন করুন।");
+    return;
+  }
+
+  if (!["deposit", "withdraw"].includes(type)) {
+    showMessage("লেনদেনের ধরন সঠিক নয়।");
+    return;
+  }
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showMessage("সঠিক টাকার পরিমাণ লিখুন।");
+    return;
+  }
+
+  if (!date || Number.isNaN(Date.parse(`${date}T00:00:00`))) {
+    showMessage("সঠিক তারিখ নির্বাচন করুন।");
+    return;
+  }
+
+  try {
+    await addRecord("transactions", {
+      personId,
+      type,
+      amount,
+      date,
+      note,
+      createdAt: new Date().toISOString()
+    });
+
+    $("transactionAmount").value = "";
+    $("transactionNote").value = "";
+    $("transactionDate").value = localDate();
+
+    await loadData();
+    showMessage("লেনদেন সংরক্ষণ হয়েছে।");
+  } catch (error) {
+    console.error(error);
+    showMessage("লেনদেন সংরক্ষণ করা যায়নি।");
+  }
+}
+
+async function loadData() {
+  try {
+    const [loadedPeople, loadedTransactions] = await Promise.all([
+      getAllRecords("people"),
+      getAllRecords("transactions")
+    ]);
+
+    people = loadedPeople || [];
+    transactions = loadedTransactions || [];
+
+    renderDashboard();
+    renderPeople();
+    renderTransactions();
+    renderPersonDetails();
+    refreshPersonOptions();
+  } catch (error) {
+    console.error(error);
+    showMessage("ডেটা লোড করা যায়নি। পেজটি রিফ্রেশ করে দেখুন।");
+  }
+}
+
+function renderDashboard() {
+  const totalDeposit = transactions
+    .filter((t) => t.type === "deposit")
+    .reduce((sum, t) => sum + Number(t.amount), 0);
+
+  const totalWithdraw = transactions
+    .filter((t) => t.type === "withdraw")
+    .reduce((sum, t) => sum + Number(t.amount), 0);
+
+  if ($("totalBalance")) $("totalBalance").textContent = money(totalDeposit - totalWithdraw);
+  if ($("totalDeposit")) $("totalDeposit").textContent = money(totalDeposit);
+  if ($("totalWithdraw")) $("totalWithdraw").textContent = money(totalWithdraw);
+  if ($("totalPeople")) $("totalPeople").textContent = people.length;
+  if ($("totalTransactions")) $("totalTransactions").textContent = transactions.length;
+
+  const recent = $("recentTransactions");
+  if (recent) {
+    recent.replaceChildren();
+    const latest = [...transactions]
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id)
+      .slice(0, 8);
+
+    if (!latest.length) {
+      recent.textContent = "এখনো কোনো লেনদেন নেই।";
+    } else {
+      latest.forEach((t) => recent.appendChild(transactionCard(t)));
+    }
+  }
+
+  const recentPeople = $("recentPeople");
+  if (recentPeople) {
+    recentPeople.replaceChildren();
+    people.slice(-5).reverse().forEach((person) => {
+      const item = createElement("button", "person-item", person.name);
+      item.type = "button";
+      item.addEventListener("click", () => openPerson(person.id));
+      recentPeople.appendChild(item);
+    });
+  }
 }
 
 function renderPeople() {
-  const container = $("peopleList");
-  if (!container) return;
+  const list = $("peopleList");
+  if (!list) return;
 
-  container.innerHTML = "";
-  const query = ($("peopleSearch")?.value || "").toLowerCase();
+  list.replaceChildren();
 
-  people
-    .filter(p => p.name.toLowerCase().includes(query))
-    .forEach(person => {
-      const list = transactions.filter(
-        t => Number(t.personId) === Number(person.id)
-      );
+  const search = ($("peopleSearch")?.value || "").trim().toLowerCase();
+  const filtered = people.filter((p) => p.name.toLowerCase().includes(search));
 
-      const card = makeCard(person.name, "ব্যালেন্স: " + money(balanceOf(list)));
+  if (!filtered.length) {
+    list.textContent = "কোনো ব্যক্তি পাওয়া যায়নি।";
+    return;
+  }
 
-      const view = document.createElement("button");
-      view.textContent = "বিস্তারিত হিসাব";
-      view.onclick = () => showPerson(person.id);
+  filtered.forEach((person) => {
+    const records = getPersonTransactions(person.id);
+    const balance = calculateBalance(records);
 
-      const edit = document.createElement("button");
-      edit.textContent = "নাম পরিবর্তন";
-      edit.onclick = async () => {
-        const name = prompt("নতুন নাম লিখুন", person.name);
-        if (!name?.trim()) return;
-        await updateRecord("people", { ...person, name: name.trim() });
-        await refreshData();
-      };
+    const card = createElement("div", "person-card");
+    const name = createElement("h3", "", person.name);
+    const amount = createElement("p", "", `ব্যালেন্স: ${money(balance)}`);
+    const openButton = createElement("button", "", "হিসাব দেখুন");
 
-      const remove = document.createElement("button");
-      remove.textContent = "মুছুন";
-      remove.onclick = async () => {
-        if (!confirm("ব্যক্তি ও তাঁর সব লেনদেন মুছবেন?")) return;
+    openButton.type = "button";
+    openButton.addEventListener("click", () => openPerson(person.id));
 
-        for (const t of list) {
-          await deleteRecord("transactions", t.id);
-        }
+    card.append(name, amount, openButton);
+    list.appendChild(card);
+  });
+}
 
-        await deleteRecord("people", person.id);
-        await refreshData();
-      };
+function transactionCard(transaction) {
+  const card = createElement("div", "transaction-card");
+  const isDeposit = transaction.type === "deposit";
 
-      card.append(view, edit, remove);
-      container.append(card);
-    });
+  const heading = createElement(
+    "strong",
+    "",
+    `${getPersonName(transaction.personId)} — ${isDeposit ? "জমা" : "খরচ"}`
+  );
+
+  const amount = createElement(
+    "p",
+    isDeposit ? "deposit" : "withdraw",
+    `${isDeposit ? "+" : "−"} ${money(transaction.amount)}`
+  );
+
+  const date = createElement("small", "", transaction.date || "");
+  const note = createElement("p", "", transaction.note || "");
+
+  const actions = createElement("div", "transaction-actions");
+  const editButton = createElement("button", "", "এডিট");
+  const deleteButton = createElement("button", "", "ডিলিট");
+
+  editButton.type = "button";
+  deleteButton.type = "button";
+
+  editButton.addEventListener("click", () => editTransaction(transaction.id));
+  deleteButton.addEventListener("click", () => deleteTransaction(transaction.id));
+
+  actions.append(editButton, deleteButton);
+  card.append(heading, amount, date);
+
+  if (transaction.note) card.appendChild(note);
+
+  card.appendChild(actions);
+  return card;
 }
 
 function renderTransactions() {
-  const container = $("transactionsList") || $("transactionList");
-  if (!container) return;
+  const list = $("transactionList");
+  if (!list) return;
 
-  container.innerHTML = "";
+  list.replaceChildren();
 
-  const query = ($("transactionSearch")?.value || "").toLowerCase();
+  const search = ($("transactionSearch")?.value || "").trim().toLowerCase();
   const filter = $("transactionFilter")?.value || "all";
 
-  transactions
-    .filter(t => {
-      const person = people.find(
-        p => Number(p.id) === Number(t.personId)
-      );
-
-      const name = person?.name || "";
-      const textMatch =
-        name.toLowerCase().includes(query) ||
-        (t.note || "").toLowerCase().includes(query);
-
-      const typeMatch =
-        filter === "all" ||
-        filter === t.type ||
-        (filter === "in" && t.type === "deposit") ||
-        (filter === "out" && t.type === "withdraw");
-
-      return textMatch && typeMatch;
+  const filtered = [...transactions]
+    .filter((t) => {
+      const personName = getPersonName(t.personId).toLowerCase();
+      const note = String(t.note || "").toLowerCase();
+      const matchesSearch = personName.includes(search) || note.includes(search);
+      const matchesType = filter === "all" || t.type === filter;
+      return matchesSearch && matchesType;
     })
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .forEach(t => {
-      const person = people.find(
-        p => Number(p.id) === Number(t.personId)
-      );
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id);
 
-      const card = makeCard(
-        person?.name || "অজানা ব্যক্তি",
-        `${t.date} | ${t.type === "deposit" ? "জমা" : "উত্তোলন"} | ${money(t.amount)} | ${t.note || ""}`
-      );
-
-      const edit = document.createElement("button");
-      edit.textContent = "এডিট";
-      edit.onclick = () => editTransaction(t);
-
-      const remove = document.createElement("button");
-      remove.textContent = "ডিলিট";
-      remove.onclick = async () => {
-        if (!confirm("এই লেনদেন মুছবেন?")) return;
-        await deleteRecord("transactions", t.id);
-        await refreshData();
-      };
-
-      card.append(edit, remove);
-      container.append(card);
-    });
-}
-
-function renderDashboardLists() {
-  const recentPeople = $("recentPeople");
-  if (recentPeople) {
-    recentPeople.innerHTML = "";
-    people.slice(-5).reverse().forEach(p => {
-      recentPeople.append(
-        makeCard(p.name, "ব্যালেন্স: " + money(
-          balanceOf(transactions.filter(t => Number(t.personId) === Number(p.id)))
-        ))
-      );
-    });
+  if (!filtered.length) {
+    list.textContent = "কোনো লেনদেন পাওয়া যায়নি।";
+    return;
   }
 
-  const recentTransactions = $("recentTransactions");
-  if (recentTransactions) {
-    recentTransactions.innerHTML = "";
-    transactions.slice().sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 5).forEach(t => {
-        const p = people.find(x => Number(x.id) === Number(t.personId));
-        recentTransactions.append(
-          makeCard(
-            p?.name || "অজানা ব্যক্তি",
-            `${t.date} | ${t.type === "deposit" ? "জমা" : "উত্তোলন"} | ${money(t.amount)}`
-          )
-        );
-      });
+  filtered.forEach((t) => list.appendChild(transactionCard(t)));
+}
+
+function openPerson(id) {
+  currentPersonId = Number(id);
+  renderPersonDetails();
+  showPage("personDetails");
+}
+
+function renderPersonDetails() {
+  const container = $("personDetails");
+  if (!container || currentPersonId === null) return;
+
+  const person = people.find((p) => p.id === currentPersonId);
+  if (!person) {
+    container.textContent = "ব্যক্তিকে পাওয়া যায়নি।";
+    return;
   }
-}
 
-function showPerson(id) {
-  const person = people.find(p => Number(p.id) === Number(id));
-  if (!person) return;
+  container.replaceChildren();
 
-  const list = transactions
-    .filter(t => Number(t.personId) === Number(id))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const records = getPersonTransactions(person.id);
+  const balance = calculateBalance(records);
 
-  const details = list.map(t =>
-    `${t.date} | ${t.type === "deposit" ? "জমা" : "উত্তোলন"} | ${money(t.amount)} | ${t.note || ""}`
-  ).join("\n");
+  const title = createElement("h2", "", person.name);
+  const balanceText = createElement("h3", "", `বর্তমান ব্যালেন্স: ${money(balance)}`);
+  const addButton = createElement("button", "", "এই ব্যক্তির লেনদেন যোগ করুন");
 
-  alert(
-    `${person.name}\nমোট ব্যালেন্স: ${money(balanceOf(list))}\n\n${details || "কোনো লেনদেন নেই"}`
-  );
-}
-
-async function addPerson() {
-  const name = prompt("ব্যক্তির নাম লিখুন");
-  if (!name?.trim()) return;
-
-  await addRecord("people", {
-    name: name.trim(),
-    createdAt: new Date().toISOString()
+  addButton.type = "button";
+  addButton.addEventListener("click", () => {
+    showPage("dashboard");
+    const select = $("transactionPerson");
+    if (select) select.value = String(person.id);
+    $("transactionAmount")?.focus();
   });
 
-  await refreshData();
+  container.append(title, balanceText, addButton);
+
+  const heading = createElement("h3", "", "লেনদেনের তালিকা");
+  container.appendChild(heading);
+
+  records
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id)
+    .forEach((t) => container.appendChild(transactionCard(t)));
+
+  const deletePersonButton = createElement("button", "danger-button", "ব্যক্তি ও তাঁর সব লেনদেন মুছুন");
+  deletePersonButton.type = "button";
+  deletePersonButton.addEventListener("click", () => deletePerson(person.id));
+
+  container.appendChild(deletePersonButton);
 }
 
-async function addTransaction() {
-  if (!people.length) {
-    alert("আগে একজন ব্যক্তির নাম যোগ করুন।");
-    return;
-  }
+async function editTransaction(id) {
+  const transaction = transactions.find((t) => t.id === id);
+  if (!transaction) return;
 
-  const options = people.map(p => `${p.id}: ${p.name}`).join("\n");
-  const personId = Number(prompt("ব্যক্তির ID লিখুন:\n" + options));
+  const amountInput = prompt("নতুন টাকার পরিমাণ লিখুন:", transaction.amount);
+  if (amountInput === null) return;
 
-  if (!people.some(p => Number(p.id) === personId)) {
-    alert("সঠিক ব্যক্তির ID দিন");
-    return;
-  }
-
-  const type = prompt("জমা হলে deposit, উত্তোলন হলে withdraw লিখুন");
-
-  if (!["deposit", "withdraw"].includes(type)) {
-    alert("সঠিক ধরন লিখুন");
-    return;
-  }
-
-  const amount = Number(prompt("টাকার পরিমাণ লিখুন"));
+  const amount = Number(amountInput);
   if (!Number.isFinite(amount) || amount <= 0) {
-    alert("সঠিক টাকার পরিমাণ দিন");
+    showMessage("সঠিক টাকার পরিমাণ লিখুন।");
     return;
   }
 
-  const date = prompt("তারিখ লিখুন (YYYY-MM-DD)", today());
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    alert("সঠিক তারিখ দিন");
+  const date = prompt("নতুন তারিখ লিখুন (YYYY-MM-DD):", transaction.date);
+  if (date === null) return;
+
+  if (!date || Number.isNaN(Date.parse(`${date}T00:00:00`))) {
+    showMessage("সঠিক তারিখ লিখুন।");
     return;
   }
 
-  const note = prompt("বিবরণ (ঐচ্ছিক)") || "";
+  const note = prompt("বিবরণ লিখুন:", transaction.note || "");
+  if (note === null) return;
 
-  await addRecord("transactions", {
-    personId,
-    type,
-    amount,
-    date,
-    note
-  });
+  try {
+    await updateRecord("transactions", {
+      ...transaction,
+      amount,
+      date,
+      note
+    });
 
-  await refreshData();
+    await loadData();
+    showMessage("লেনদেন আপডেট হয়েছে।");
+  } catch (error) {
+    console.error(error);
+    showMessage("লেনদেন আপডেট করা যায়নি।");
+  }
 }
 
-async function editTransaction(t) {
-  const amount = Number(prompt("নতুন টাকার পরিমাণ", t.amount));
-  if (!Number.isFinite(amount) || amount <= 0) return;
+async function deleteTransaction(id) {
+  if (!confirm("এই লেনদেনটি মুছে ফেলতে চান?")) return;
 
-  const date = prompt("নতুন তারিখ (YYYY-MM-DD)", t.date);
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-
-  const note = prompt("বিবরণ", t.note || "");
-
-  await updateRecord("transactions", { ...t, amount, date, note });
-  await refreshData();
+  try {
+    await deleteRecord("transactions", id);
+    await loadData();
+  } catch (error) {
+    console.error(error);
+    showMessage("লেনদেন মুছতে সমস্যা হয়েছে।");
+  }
 }
 
-function showPage(page) {
-  const sections = [
-    "dashboardPage",
-    "peoplePage",
-    "personDetailsPage",
-    "transactionsPage",
-    "backupPage"
-  ];
+async function deletePerson(id) {
+  if (!confirm("এই ব্যক্তির সব লেনদেনসহ মুছে ফেলতে চান?")) return;
 
-  sections.forEach(id => $(id)?.classList.add("hidden"));
-  $(page + "Page")?.classList.remove("hidden");
+  try {
+    const records = getPersonTransactions(id);
+
+    for (const record of records) {
+      await deleteRecord("transactions", record.id);
+    }
+
+    await deleteRecord("people", id);
+
+    currentPersonId = null;
+    await loadData();
+    showPage("people");
+  } catch (error) {
+    console.error(error);
+    showMessage("ব্যক্তি মুছতে সমস্যা হয়েছে।");
+  }
 }
 
-function exportBackup() {
-  const data = {
-    version: 1,
-    people,
-    transactions,
-    exportedAt: new Date().toISOString()
-  };
-
-  downloadFile(
-    JSON.stringify(data, null, 2),
-    "amar-hisab-backup.json",
-    "application/json"
-  );
-}
-
-function downloadFile(content, filename, type) {
+function downloadFile(filename, content, type) {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
 
   link.href = url;
   link.download = filename;
+  document.body.appendChild(link);
   link.click();
+  link.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  URL.revokeObjectURL(url);
+}
+
+async function exportBackup() {
+  const backup = {
+    app: "Amar Hisab Khata",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    people,
+    transactions
+  };
+
+  downloadFile(
+    `amar-hisab-backup-${localDate()}.json`,
+    JSON.stringify(backup, null, 2),
+    "application/json"
+  );
 }
 
 async function importBackup(file) {
-  const data = JSON.parse(await file.text());
+  if (!file) return;
 
-  if (!Array.isArray(data.people) || !Array.isArray(data.transactions)) {
-    throw new Error("ব্যাকআপ ফাইল সঠিক নয়");
+  try {
+    const text = await file.text();
+    const backup = JSON.parse(text);
+
+    if (!Array.isArray(backup.people) || !Array.isArray(backup.transactions)) {
+      throw new Error("Invalid backup");
+    }
+
+    if (!confirm("ব্যাকআপ ইমপোর্ট করলে বর্তমান সব হিসাব মুছে যাবে। চালিয়ে যাবেন?")) {
+      return;
+    }
+
+    await clearAllRecords();
+
+    const idMap = new Map();
+
+    for (const person of backup.people) {
+      if (!person.name || typeof person.name !== "string") continue;
+
+      const newId = await addRecord("people", {
+        name: person.name,
+        createdAt: person.createdAt || new Date().toISOString()
+      });
+
+      idMap.set(person.id, newId);
+    }
+
+    for (const transaction of backup.transactions) {
+      const newPersonId = idMap.get(transaction.personId);
+      const amount = Number(transaction.amount);
+
+      if (!newPersonId || !Number.isFinite(amount) || amount <= 0) continue;
+      if (!["deposit", "withdraw"].includes(transaction.type)) continue;
+
+      await addRecord("transactions", {
+        personId: newPersonId,
+        type: transaction.type,
+        amount,
+        date: transaction.date || localDate(),
+        note: transaction.note || "",
+        createdAt: transaction.createdAt || new Date().toISOString()
+      });
+    }
+
+    await loadData();
+    showMessage("ব্যাকআপ ইমপোর্ট সম্পন্ন হয়েছে।");
+  } catch (error) {
+    console.error(error);
+    showMessage("ব্যাকআপ ফাইলটি সঠিক নয় বা ইমপোর্ট করা যায়নি।");
   }
-
-  if (!confirm("বর্তমান সব হিসাব মুছে ব্যাকআপ বসাবেন?")) return;
-
-  await clearAllRecords();
-
-  const idMap = new Map();
-
-  for (const p of data.people) {
-    const newId = await addRecord("people", {
-      name: String(p.name || "নামহীন")
-    });
-    idMap.set(String(p.id), newId);
-  }
-
-  for (const t of data.transactions) {
-    const newPersonId = idMap.get(String(t.personId));
-    if (!newPersonId) continue;
-
-    await addRecord("transactions", {
-      personId: newPersonId,
-      type: t.type === "deposit" ? "deposit" : "withdraw",
-      amount: Number(t.amount) || 0,
-      date: String(t.date || today()),
-      note: String(t.note || "")
-    });
-  }
-
-  await refreshData();
-  alert("ব্যাকআপ ইমপোর্ট সফল হয়েছে");
 }
 
 function exportCSV() {
-  const rows = [["ব্যক্তি", "তারিখ", "ধরন", "টাকা", "বিবরণ"]];
+  const rows = [
+    ["তারিখ", "ব্যক্তি", "ধরন", "টাকার পরিমাণ", "বিবরণ"]
+  ];
 
-  transactions.forEach(t => {
-    const person = people.find(p => Number(p.id) === Number(t.personId));
+  transactions.forEach((t) => {
     rows.push([
-      person?.name || "",
-      t.date,
-      t.type === "deposit" ? "জমা" : "উত্তোলন",
+      t.date || "",
+      getPersonName(t.personId),
+      t.type === "deposit" ? "জমা" : "খরচ",
       t.amount,
       t.note || ""
     ]);
   });
 
-  const csv = "\uFEFF" + rows.map(row =>
-    row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")
+  const csv = "\uFEFF" + rows.map((row) =>
+    row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
   ).join("\n");
 
-  downloadFile(csv, "amar-hisab-report.csv", "text/csv;charset=utf-8");
+  downloadFile(`amar-hisab-${localDate()}.csv`, csv, "text/csv;charset=utf-8");
 }
 
 async function clearData() {
-  if (!confirm("সব হিসাব মুছে ফেলবেন?")) return;
-  await clearAllRecords();
-  await refreshData();
-}
+  if (!confirm("সব ব্যক্তি ও সব লেনদেন স্থায়ীভাবে মুছে ফেলতে চান?")) return;
+  if (!confirm("নিশ্চিত? মুছে ফেলা তথ্য ব্যাকআপ ছাড়া ফেরত পাওয়া যাবে না।")) return;
 
-document.addEventListener("DOMContentLoaded", async () => {
   try {
-    await openDB();
-    await refreshData();
-
-    $("addPersonBtn")?.addEventListener("click", addPerson);
-    $("peopleAddBtn")?.addEventListener("click", addPerson);
-    $("addTransactionBtn")?.addEventListener("click", addTransaction);
-
-    $("peopleSearch")?.addEventListener("input", renderPeople);
-    $("transactionSearch")?.addEventListener("input", renderTransactions);
-    $("transactionFilter")?.addEventListener("change", renderTransactions);
-
-    $("exportBackupBtn")?.addEventListener("click", exportBackup);
-    $("exportCSVBtn")?.addEventListener("click", exportCSV);
-    $("clearDataBtn")?.addEventListener("click", clearData);
-
-    $("importBackupBtn")?.addEventListener("click", () => $("backupFile")?.click());
-
-    $("backupFile")?.addEventListener("change", async event => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-
-      try {
-        await importBackup(file);
-      } catch (error) {
-        alert("ইমপোর্ট করা যায়নি: " + error.message);
-      }
-
-      event.target.value = "";
-    });
-
-    document.querySelectorAll("[data-page]").forEach(button => {
-      button.addEventListener("click", () => showPage(button.dataset.page));
-    });
-
+    await clearAllRecords();
+    currentPersonId = null;
+    await loadData();
     showPage("dashboard");
+    showMessage("সব তথ্য মুছে ফেলা হয়েছে।");
   } catch (error) {
     console.error(error);
-    alert("অ্যাপ চালু করতে সমস্যা হয়েছে। পেজ রিফ্রেশ করুন।");
+    showMessage("তথ্য মুছতে সমস্যা হয়েছে।");
   }
-});
+}
+
+function setupEvents() {
+  document.querySelectorAll("[data-page]").forEach((button) => {
+    button.addEventListener("click", () => showPage(button.dataset.page));
+  });
+
+  $("addPersonBtn")?.addEventListener("click", () => {
+    showPage("dashboard");
+    $("personNameInput")?.focus();
+  });
+
+  $("peopleAddBtn")?.addEventListener("click", () => {
+    showPage("dashboard");
+    $("personNameInput")?.focus();
+  });
+
+  $("addTransactionBtn")?.addEventListener("click", () => {
+    showPage("dashboard");
+    $("transactionAmount")?.focus();
+  });
+
+  $("peopleSearch")?.addEventListener("input", renderPeople);
+  $("transactionSearch")?.addEventListener("input", renderTransactions);
+  $("transactionFilter")?.addEventListener("change", renderTransactions);
+
+  $("backToPeople")?.addEventListener("click", () => {
+    currentPersonId = null;
+    showPage("people");
+  });
+
+  $("exportBackupBtn")?.addEventListener("click", exportBackup);
+
+  $("importBackupBtn")?.addEventListener("click", () => {
+    $("backupFile")?.click();
+  });
+
+  $("backupFile")?.addEventListener("change", (event) => {
+    importBackup(event.target.files?.[0]);
+    event.target.value = "";
+  });
+
+  $("exportCSVBtn")?.addEventListener("click", exportCSV);
+  $("clearDataBtn")?.addEventListener("click", clearData);
+}
+
+async function startApp() {
+  addQuickForms();
+  setupEvents();
+  await openDB();
+  await loadData();
+}
+
+document.addEventListener("DOMContentLoaded", startApp);
