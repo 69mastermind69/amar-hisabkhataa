@@ -1,0 +1,74 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 512 512"
+     width="512" height="512">
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07152e"/>
+      <stop offset="100%" stop-color="#210d2c"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff0a0"/>
+      <stop offset="50%" stop-color="#e5a82e"/>
+      <stop offset="100%" stop-color="#9d5b08"/>
+    </linearGradient>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00c8ff"/>
+      <stop offset="100%" stop-color="#ff168e"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="90" fill="url(#bg)"/>
+  <rect x="12" y="12" width="488" height="488" rx="78"
+        fill="none" stroke="url(#neon)" stroke-width="5"
+        filter="url(#glow)"/>
+
+  <!-- Crown -->
+  <path d="M190 105 L215 65 L255 98 L297 65 L322 105
+           L310 135 H202 Z"
+        fill="url(#gold)" stroke="#fff0a0" stroke-width="4"/>
+  <circle cx="215" cy="65" r="7" fill="#fff2b0"/>
+  <circle cx="297" cy="65" r="7" fill="#fff2b0"/>
+
+  <!-- Ledger -->
+  <rect x="85" y="145" width="342" height="235" rx="22"
+        fill="#101d35" stroke="url(#gold)" stroke-width="5"/>
+  <path d="M110 165 V355" stroke="#d49b32" stroke-width="4"/>
+  <path d="M125 170 H395" stroke="#52617b" stroke-width="2"/>
+
+  <!-- Bengali title -->
+  <text x="256" y="235" text-anchor="middle"
+        font-size="43" font-weight="bold"
+        fill="#ffffff">আমার</text>
+  <text x="256" y="290" text-anchor="middle"
+        font-size="45" font-weight="bold"
+        fill="url(#gold)">হিসাবখাতা</text>
+
+  <!-- Growth chart -->
+  <path d="M170 335 L215 315 L255 325 L310 285 L355 300"
+        fill="none" stroke="#00cfff" stroke-width="7"
+        stroke-linecap="round" stroke-linejoin="round"
+        filter="url(#glow)"/>
+  <path d="M340 285 L355 300 L333 304"
+        fill="none" stroke="#00cfff" stroke-width="6"/>
+
+  <!-- Developer credit -->
+  <text x="256" y="420" text-anchor="middle"
+        font-size="20" letter-spacing="4"
+        fill="#c5d4f4">DEVELOPER</text>
+  <text x="256" y="453" text-anchor="middle"
+        font-size="30" font-weight="bold"
+        letter-spacing="2" fill="#ffffff">MASTERMIND</text>
+  <text x="256" y="480" text-anchor="middle"
+        font-size="23" font-style="italic"
+        font-weight="bold" fill="#ff4c9a">Do_x_Die</text>
+</svg>
