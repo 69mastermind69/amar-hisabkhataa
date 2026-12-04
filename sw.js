@@ -1,7 +1,7 @@
 
 "use strict";
 
-const CACHE_NAME = "amar-hisab-v4";
+const CACHE_NAME = "amar-hisab-v5";
 
 const FILES_TO_CACHE = [
   "./",
@@ -9,11 +9,10 @@ const FILES_TO_CACHE = [
   "./style.css",
   "./db.js",
   "./app.js",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
   "./icons/icon.svg"
 ];
 
-// Install: প্রয়োজনীয় ফাইল Cache-এ রাখা
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -22,22 +21,21 @@ self.addEventListener("install", event => {
   );
 });
 
-// Activate: পুরোনো Cache মুছে ফেলা
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys =>
-        Promise.all(
-          keys
-            .filter(key => key.startsWith("amar-hisab-") && key !== CACHE_NAME)
-            .map(key => caches.delete(key))
-        )
-      )
+      .then(keys => Promise.all(
+        keys
+          .filter(key =>
+            key.startsWith("amar-hisab-") &&
+            key !== CACHE_NAME
+          )
+          .map(key => caches.delete(key))
+      ))
       .then(() => self.clients.claim())
   );
 });
 
-// Fetch: আগে Cache, না পেলে Network
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
 
@@ -46,25 +44,21 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(event.request).then(cachedResponse => {
-      const networkResponse = fetch(event.request)
-        .then(response => {
-          if (response && response.ok) {
-            const copy = response.clone();
+    caches.match(event.request).then(async cached => {
+      try {
+        const response = await fetch(event.request);
 
-            caches.open(CACHE_NAME)
-              .then(cache => cache.put(event.request, copy));
-          }
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(event.request, response.clone());
+        }
 
-          return response;
-        })
-        .catch(() => cachedResponse);
-
-      return cachedResponse || networkResponse.then(response => {
-        if (response) return response;
+        return response;
+      } catch (error) {
+        if (cached) return cached;
 
         if (event.request.mode === "navigate") {
-          return caches.match("./index.html");
+          return await caches.match("./index.html");
         }
 
         return new Response("Offline: ফাইল পাওয়া যায়নি।", {
@@ -73,7 +67,7 @@ self.addEventListener("fetch", event => {
             "Content-Type": "text/plain; charset=utf-8"
           }
         });
-      });
+      }
     })
   );
 });
