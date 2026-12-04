@@ -1,7 +1,7 @@
 
 "use strict";
 
-const CACHE_NAME = "amar-hisab-v2";
+const CACHE_NAME = "amar-hisab-v3";
 
 const FILES_TO_CACHE = [
   "./",
@@ -12,7 +12,7 @@ const FILES_TO_CACHE = [
   "./manifest.webmanifest"
 ];
 
-// নতুন Cache তৈরি
+// Install: প্রয়োজনীয় ফাইল Cache-এ রাখা
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -21,21 +21,22 @@ self.addEventListener("install", event => {
   );
 });
 
-// পুরোনো Cache মুছে নতুন Cache চালু
+// Activate: পুরোনো Cache মুছে ফেলা
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(
-        keys
-          .filter(key => key !== CACHE_NAME)
-          .map(key => caches.delete(key))
-      ))
+      .then(keys =>
+        Promise.all(
+          keys
+            .filter(key => key.startsWith("amar-hisab-") && key !== CACHE_NAME)
+            .map(key => caches.delete(key))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
 
-// আগে অনলাইন থেকে নতুন ফাইল নেওয়ার চেষ্টা করবে
-// ইন্টারনেট না থাকলে Cache থেকে দেখাবে
+// Fetch: আগে Cache, না পেলে Network
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
 
@@ -44,21 +45,22 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response && response.ok) {
-          const copy = response.clone();
+    caches.match(event.request).then(cachedResponse => {
+      const networkResponse = fetch(event.request)
+        .then(response => {
+          if (response && response.ok) {
+            const copy = response.clone();
 
-          caches.open(CACHE_NAME)
-            .then(cache => cache.put(event.request, copy));
-        }
+            caches.open(CACHE_NAME)
+              .then(cache => cache.put(event.request, copy));
+          }
 
-        return response;
-      })
-      .catch(async () => {
-        const cached = await caches.match(event.request);
+          return response;
+        })
+        .catch(() => cachedResponse);
 
-        if (cached) return cached;
+      return cachedResponse || networkResponse.then(response => {
+        if (response) return response;
 
         if (event.request.mode === "navigate") {
           return caches.match("./index.html");
@@ -70,6 +72,7 @@ self.addEventListener("fetch", event => {
             "Content-Type": "text/plain; charset=utf-8"
           }
         });
-      })
+      });
+    })
   );
 });
