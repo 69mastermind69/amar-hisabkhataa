@@ -1,7 +1,7 @@
 
 "use strict";
 
-const CACHE_NAME = "amar-hisab-v3";
+const CACHE_NAME = "amar-hisab-v4";
 
 const FILES_TO_CACHE = [
   "./",
@@ -10,6 +10,7 @@ const FILES_TO_CACHE = [
   "./db.js",
   "./app.js",
   "./manifest.webmanifest"
+  "./icons/icon.svg"
 ];
 
 // Install: প্রয়োজনীয় ফাইল Cache-এ রাখা
