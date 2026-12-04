@@ -487,13 +487,13 @@ function createPersonCard(person, compact = false) {
   const depositBox = element("div", "person-metric");
   depositBox.append(
     element("small", "", "মোট জমা"),
-    element("strong positive-balance", "", money(totals.deposit))
+    element("strong", "positive-balance", money(totals.deposit))
   );
 
   const withdrawBox = element("div", "person-metric");
   withdrawBox.append(
     element("small", "", "মোট উত্তোলন"),
-    element("strong negative-balance", "", money(totals.withdraw))
+    element("strong", "negative-balance", money(totals.withdraw))
   );
 
   metrics.append(depositBox, withdrawBox);
