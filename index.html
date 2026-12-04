@@ -5,14 +5,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#142d4e">
-
   <title>আমার হিসাবখাতা</title>
   <meta name="description" content="বাংলা ব্যক্তিগত জমা ও উত্তোলনের হিসাবখাতা">
-
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
 </head>
-
 <body>
 <div class="app-container">
 
@@ -65,8 +62,7 @@
       <button class="nav-btn" data-page="backup">🛡️ ব্যাকআপ</button>
     </nav>
 
-    <!-- Dashboard -->
-    <section id="dashboardPage" class="page">
+    <section id="dashboardPage" class="page active">
       <div class="section-heading">
         <h2>ড্যাশবোর্ড</h2>
         <p>আপনার সম্পূর্ণ হিসাব এক জায়গায়</p>
@@ -75,6 +71,62 @@
       <div class="quick-actions">
         <button id="addPersonBtn" class="action-btn">＋ নতুন ব্যক্তি যোগ</button>
         <button id="addTransactionBtn" class="action-btn">＋ নতুন লেনদেন</button>
+      </div>
+
+      <!-- নতুন ব্যক্তি ফর্ম -->
+      <div class="panel">
+        <h3>নতুন ব্যক্তি যোগ করুন</h3>
+        <form id="personForm">
+          <input
+            type="text"
+            id="personNameInput"
+            placeholder="ব্যক্তির নাম লিখুন"
+            maxlength="80"
+            required
+          >
+          <button type="submit">ব্যক্তি সংরক্ষণ</button>
+        </form>
+      </div>
+
+      <!-- নতুন লেনদেন ফর্ম -->
+      <div class="panel">
+        <h3>নতুন লেনদেন যোগ করুন</h3>
+
+        <form id="transactionForm">
+          <label for="transactionPerson">ব্যক্তি নির্বাচন করুন</label>
+          <select id="transactionPerson" required>
+            <option value="">প্রথমে ব্যক্তি যোগ করুন</option>
+          </select>
+
+          <label for="transactionType">লেনদেনের ধরন</label>
+          <select id="transactionType" required>
+            <option value="deposit">জমা</option>
+            <option value="withdraw">খরচ / উত্তোলন</option>
+          </select>
+
+          <label for="transactionAmount">টাকার পরিমাণ</label>
+          <input
+            type="number"
+            id="transactionAmount"
+            min="0.01"
+            step="0.01"
+            placeholder="টাকার পরিমাণ"
+            required
+          >
+
+          <label for="transactionDate">তারিখ</label>
+          <input type="date" id="transactionDate" required>
+
+          <label for="transactionNote">বিবরণ (ঐচ্ছিক)</label>
+          <input
+            type="text"
+            id="transactionNote"
+            maxlength="200"
+            placeholder="লেনদেনের বিবরণ"
+          >
+
+          <button type="submit">লেনদেন সংরক্ষণ করুন</button>
+        </form>
       </div>
 
       <div class="panel">
@@ -92,24 +144,20 @@
       </div>
     </section>
 
-    <!-- People -->
     <section id="peoplePage" class="page hidden">
       <div class="section-heading">
         <h2>ব্যক্তির হিসাব</h2>
         <p>প্রত্যেক ব্যক্তির আলাদা হিসাব</p>
       </div>
-
       <div class="toolbar">
         <input type="search" id="peopleSearch" placeholder="নাম দিয়ে খুঁজুন">
         <button id="peopleAddBtn">＋ নতুন ব্যক্তি</button>
       </div>
-
       <div id="peopleList">
         <p class="empty-message">কোনো ব্যক্তি পাওয়া যায়নি।</p>
       </div>
     </section>
 
-    <!-- Person details -->
     <section id="personDetailsPage" class="page hidden">
       <button id="backToPeople" class="back-btn">← ব্যক্তিদের তালিকায় ফিরে যান</button>
       <div id="personDetails">
@@ -117,34 +165,29 @@
       </div>
     </section>
 
-    <!-- Transactions -->
     <section id="transactionsPage" class="page hidden">
       <div class="section-heading">
         <h2>সকল লেনদেন</h2>
         <p>জমা ও উত্তোলনের সম্পূর্ণ ইতিহাস</p>
       </div>
-
       <div class="filter-area">
         <input type="search" id="transactionSearch" placeholder="নাম বা বিবরণ দিয়ে খুঁজুন">
         <select id="transactionFilter">
           <option value="all">সকল লেনদেন</option>
-          <option value="in">শুধু জমা</option>
-          <option value="out">শুধু উত্তোলন</option>
+          <option value="deposit">শুধু জমা</option>
+          <option value="withdraw">শুধু উত্তোলন</option>
         </select>
       </div>
-
       <div id="transactionList">
         <p class="empty-message">এখনো কোনো লেনদেন নেই।</p>
       </div>
     </section>
 
-    <!-- Backup -->
     <section id="backupPage" class="page hidden">
       <div class="section-heading">
         <h2>ডেটা ও ব্যাকআপ</h2>
         <p>আপনার হিসাব নিরাপদে সংরক্ষণ করুন</p>
       </div>
-
       <div class="panel">
         <h3>JSON ব্যাকআপ</h3>
         <p>সকল ব্যক্তির হিসাব ও লেনদেন একটি ফাইলে রাখুন।</p>
@@ -152,13 +195,11 @@
         <button id="importBackupBtn">⬆ ব্যাকআপ ইমপোর্ট</button>
         <input type="file" id="backupFile" accept=".json,application/json" hidden>
       </div>
-
       <div class="panel">
         <h3>CSV রিপোর্ট</h3>
         <p>Excel অথবা Google Sheets-এ হিসাব খোলার জন্য।</p>
         <button id="exportCSVBtn">CSV রিপোর্ট ডাউনলোড</button>
       </div>
-
       <div class="panel danger-panel">
         <h3>ডেটা ম্যানেজমেন্ট</h3>
         <p>ডেটা মুছে ফেলার আগে অবশ্যই ব্যাকআপ রাখবেন।</p>
@@ -185,6 +226,5 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
-
 </body>
 </html>
