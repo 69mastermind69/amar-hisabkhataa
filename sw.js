@@ -3,6 +3,7 @@
 
 /* ==========================================
    AMAR HISABKHATA - SERVICE WORKER
+   Offline Support + Cache Management
 ========================================== */
 
 const CACHE_NAME = "amar-hisab-v6";
@@ -67,26 +68,51 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
 
+  // Only handle same-origin requests.
   if (url.origin !== self.location.origin) return;
 
-  // HTML navigation: network first, cache fallback.
+  /* ========================================
+     HTML NAVIGATION
+     Network first, cache fallback
+  ======================================== */
+
   if (request.mode === "navigate") {
     event.respondWith(
       (async () => {
+        const cache = await caches.open(CACHE_NAME);
+
         try {
           const response = await fetch(request);
 
           if (response.ok) {
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put("./index.html", response.clone());
+            const indexURL = new URL(
+              "./index.html",
+              self.registration.scope
+            ).href;
+
+            await cache.put(
+              indexURL,
+              response.clone()
+            );
           }
 
           return response;
 
         } catch (error) {
-          const cached = await caches.match("./index.html");
+          const indexURL = new URL(
+            "./index.html",
+            self.registration.scope
+          ).href;
 
-          if (cached) return cached;
+          const rootURL = self.registration.scope;
+
+          const cached =
+            await cache.match(indexURL) ||
+            await cache.match(rootURL);
+
+          if (cached) {
+            return cached;
+          }
 
           return new Response(
             "অফলাইন অবস্থায় অ্যাপের পেজ পাওয়া যায়নি।",
@@ -104,28 +130,43 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // Local app files: network first, cache fallback.
-  const isAppFile = APP_SHELL.some(path =>
-    url.pathname.endsWith(path.replace("./", ""))
-  );
+  /* ========================================
+     APP FILES
+     Network first, cache fallback
+  ======================================== */
+
+  const isAppFile = APP_SHELL.some(path => {
+    const fileURL = new URL(
+      path,
+      self.registration.scope
+    );
+
+    return url.href === fileURL.href;
+  });
 
   if (isAppFile) {
     event.respondWith(
       (async () => {
+        const cache = await caches.open(CACHE_NAME);
+
         try {
           const response = await fetch(request);
 
           if (response.ok) {
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put(request, response.clone());
+            await cache.put(
+              request,
+              response.clone()
+            );
           }
 
           return response;
 
         } catch (error) {
-          const cached = await caches.match(request);
+          const cached = await cache.match(request);
 
-          if (cached) return cached;
+          if (cached) {
+            return cached;
+          }
 
           return new Response(
             "অফলাইন: ফাইল পাওয়া যায়নি।",
