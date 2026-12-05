@@ -6,7 +6,7 @@
    Offline Support + Cache Management
 ========================================== */
 
-const CACHE_NAME = "amar-hisab-v6";
+const CACHE_NAME = "amar-hisab-v7";
 
 const APP_SHELL = [
   "./",
@@ -68,12 +68,12 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
 
-  // Only handle same-origin requests.
+  // Only handle same-origin requests
   if (url.origin !== self.location.origin) return;
 
   /* ========================================
      HTML NAVIGATION
-     Network first, cache fallback
+     Cache first, network fallback
   ======================================== */
 
   if (request.mode === "navigate") {
@@ -81,15 +81,39 @@ self.addEventListener("fetch", event => {
       (async () => {
         const cache = await caches.open(CACHE_NAME);
 
+        const indexURL = new URL(
+          "./index.html",
+          self.registration.scope
+        ).href;
+
+        const rootURL = self.registration.scope;
+
+        // Try cached HTML first
+        const cached =
+          await cache.match(rootURL) ||
+          await cache.match(indexURL);
+
+        if (cached) {
+          // Update cache in background when online
+          fetch(request)
+            .then(response => {
+              if (response.ok) {
+                return cache.put(
+                  indexURL,
+                  response.clone()
+                );
+              }
+            })
+            .catch(() => {});
+
+          return cached;
+        }
+
+        // No cached HTML: try network
         try {
           const response = await fetch(request);
 
           if (response.ok) {
-            const indexURL = new URL(
-              "./index.html",
-              self.registration.scope
-            ).href;
-
             await cache.put(
               indexURL,
               response.clone()
@@ -99,21 +123,6 @@ self.addEventListener("fetch", event => {
           return response;
 
         } catch (error) {
-          const indexURL = new URL(
-            "./index.html",
-            self.registration.scope
-          ).href;
-
-          const rootURL = self.registration.scope;
-
-          const cached =
-            await cache.match(indexURL) ||
-            await cache.match(rootURL);
-
-          if (cached) {
-            return cached;
-          }
-
           return new Response(
             "অফলাইন অবস্থায় অ্যাপের পেজ পাওয়া যায়নি।",
             {
@@ -132,7 +141,7 @@ self.addEventListener("fetch", event => {
 
   /* ========================================
      APP FILES
-     Network first, cache fallback
+     Cache first, network fallback
   ======================================== */
 
   const isAppFile = APP_SHELL.some(path => {
@@ -149,6 +158,24 @@ self.addEventListener("fetch", event => {
       (async () => {
         const cache = await caches.open(CACHE_NAME);
 
+        const cached = await cache.match(request);
+
+        if (cached) {
+          // Refresh cached file in background
+          fetch(request)
+            .then(response => {
+              if (response.ok) {
+                return cache.put(
+                  request,
+                  response.clone()
+                );
+              }
+            })
+            .catch(() => {});
+
+          return cached;
+        }
+
         try {
           const response = await fetch(request);
 
@@ -162,12 +189,6 @@ self.addEventListener("fetch", event => {
           return response;
 
         } catch (error) {
-          const cached = await cache.match(request);
-
-          if (cached) {
-            return cached;
-          }
-
           return new Response(
             "অফলাইন: ফাইল পাওয়া যায়নি।",
             {
