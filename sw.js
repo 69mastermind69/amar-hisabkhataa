@@ -13,7 +13,8 @@ const APP_SHELL = [
   "./style.css",
   "./db.js",
   "./app.js",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./icons/icon.svg"
 ];
 
 /* ==========================================
